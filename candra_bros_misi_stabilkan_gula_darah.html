@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CANDRA Bros: Misi Stabilkan Gula Darah - SMPN 1 Surakarta</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-retro: 'Press Start 2P', monospace;
+            --font-ui: 'Plus Jakarta Sans', sans-serif;
+        }
+        body {
+            font-family: var(--font-ui);
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-retro {
+            font-family: var(--font-retro);
+        }
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+        }
+        /* Retro Pixel Border & Shadow */
+        .pixel-box {
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+        }
+        .pixel-btn {
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+            box-shadow: 0 4px 0 #1e293b;
+        }
+        .pixel-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1e293b;
+        }
+        /* Custom Scrollbar for AI Chat */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #10b981;
+            border-radius: 4px;
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 12px rgba(16, 185, 129, 0.5); }
+            50% { box-shadow: 0 0 24px rgba(16, 185, 129, 0.9); }
+        }
+        .ai-glow {
+            animation: pulse-glow 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col items-center justify-center bg-slate-950 relative">
+
+    <!-- Top HUD Bar (Visible during gameplay) -->
+    <div id="hud" class="hidden fixed top-0 left-0 right-0 z-20 px-2 py-2 sm:px-4 sm:py-3 pointer-events-none">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 backdrop-blur-md border-2 border-emerald-500/50 rounded-2xl px-3 py-2 sm:px-5 shadow-xl pointer-events-auto">
+            
+            <!-- Researcher & Level Info -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-600 flex items-center justify-center border-2 border-emerald-300 shadow-inner text-lg sm:text-xl">
+                    🔬
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span id="hud-char-name" class="text-xs sm:text-sm font-extrabold text-emerald-300 tracking-tight">Peneliti CANDRA</span>
+                        <span id="hud-shield-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-amber-400 text-slate-950 rounded-md animate-bounce">SUPER CANDRA!</span>
+                    </div>
+                    <div id="hud-level-name" class="text-[11px] sm:text-xs text-slate-300 font-medium">Level 1: Kebun Talas Beneng</div>
+                </div>
+            </div>
+
+            <!-- Glycemic Meter (Gula Darah mg/dL) -->
+            <div class="flex-1 max-w-xs sm:max-w-sm mx-2">
+                <div class="flex justify-between items-center text-[11px] sm:text-xs font-bold mb-1">
+                    <span class="flex items-center gap-1 text-slate-200">
+                        🩸 Gula Darah: <span id="hud-glucose-val" class="font-retro text-emerald-400 text-xs sm:text-sm">120</span> <span class="text-[10px] text-slate-400">mg/dL</span>
+                    </span>
+                    <span id="hud-glucose-status" class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">NORMAL</span>
+                </div>
+                <div class="w-full h-3 sm:h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600 p-0.5 relative">
+                    <!-- Target Safe Zone Marker (80-140) -->
+                    <div class="absolute top-0 bottom-0 left-[15%] w-[35%] bg-emerald-500/20 border-x border-emerald-400/40 pointer-events-none"></div>
+                    <div id="hud-glucose-bar" class="h-full rounded-full transition-all duration-300 bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500" style="width: 30%;"></div>
+                </div>
+            </div>
+
+            <!-- Score, Ingredients & Audio/AI Controls -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="hidden md:flex items-center gap-2 bg-slate-800/80 px-2.5 py-1 rounded-xl border border-slate-700 text-xs">
+                    <span title="Talas Beneng">🥔 <b id="hud-taro" class="text-amber-300">0</b></span>
+                    <span title="Biji Trembesi & Alpukat">🌱 <b id="hud-seeds" class="text-emerald-300">0</b></span>
+                    <span title="Kemasan Kertas Biodegradable (Peluru)">📦 <b id="hud-ammo" class="text-sky-300">3</b></span>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-slate-400 uppercase font-bold">Skor Riset</div>
+                    <div id="hud-score" class="font-retro text-xs sm:text-sm text-amber-300">0000</div>
+                </div>
+                <button onclick="openAIModal('quiz')" title="Kuis & Tanya Asisten AI CANDRA" class="p-2 sm:p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 shadow-md text-xs sm:text-sm font-bold flex items-center gap-1">
+                    🤖 <span class="hidden sm:inline">AI</span>
+                </button>
+                <button id="btn-mute" onclick="toggleAudio()" title="Suara 8-Bit" class="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs sm:text-sm">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Game Canvas Container -->
+    <div id="game-container" class="relative w-full h-full flex items-center justify-center overflow-hidden">
+        <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+        <!-- Dynamic AI Floating Toast (In-Game Tip) -->
+        <div id="ai-toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 max-w-md w-[92%] bg-slate-900/95 border-2 border-emerald-400 rounded-2xl p-3 shadow-2xl flex items-start gap-3 transition-all duration-300 pointer-events-none">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400 flex items-center justify-center text-xl shrink-0">🤖</div>
+            <div class="text-xs sm:text-sm">
+                <div class="font-bold text-emerald-300 flex items-center gap-1.5">
+                    <span>Asisten AI Riset CANDRA</span>
+                    <span class="text-[10px] px-1.5 py-0.2 bg-emerald-500/20 rounded text-emerald-200">SMPN 1 SKA</span>
+                </div>
+                <p id="ai-toast-text" class="text-slate-200 mt-0.5 leading-snug"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- On-Screen Touch Controls (Mobile & Tablet Friendly) -->
+    <div id="touch-controls" class="hidden fixed bottom-3 left-0 right-0 z-20 px-4 flex justify-between items-end pointer-events-none">
+        <!-- D-Pad Left/Right -->
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="touch-left" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/80 border-2 border-slate-500/70 active:bg-emerald-600/80 active:border-emerald-300 flex items-center justify-center text-2xl text-white shadow-lg backdrop-blur-sm">
+                ◀
+            </button>
+            <button id="touch-right" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/80 border-2 border-slate-500/70 active:bg-emerald-600/80 active:border-emerald-300 flex items-center justify-center text-2xl text-white shadow-lg backdrop-blur-sm">
+                ▶
+            </button>
+        </div>
+        <!-- Action Buttons: Throw Biodegradable Pack & Jump -->
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="touch-throw" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-700/85 border-2 border-sky-300/80 active:bg-sky-500 flex flex-col items-center justify-center text-white shadow-lg backdrop-blur-sm">
+                <span class="text-lg">📦</span>
+                <span class="text-[9px] font-bold">LEMPAR</span>
+            </button>
+            <button id="touch-jump" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-emerald-600/90 border-2 border-emerald-300 active:bg-emerald-400 flex flex-col items-center justify-center text-white shadow-lg backdrop-blur-sm">
+                <span class="text-2xl">▲</span>
+                <span class="text-[10px] font-bold">LOMPAT</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- START / MAIN MENU OVERLAY -->
+    <div id="menu-overlay" class="fixed inset-0 z-30 bg-gradient-to-b from-sky-900/95 via-emerald-950/95 to-slate-950/98 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="max-w-3xl w-full bg-slate-900/90 border-2 border-emerald-500/60 rounded-3xl p-5 sm:p-8 shadow-2xl my-auto">
+            <!-- Header Badge -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-bold">
+                    🏫 Karya Ilmiah SMPN 1 Surakarta (2026)
+                </span>
+                <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold">
+                    🌿 Pangan Fungsional & Anti-Mikroplastik
+                </span>
+            </div>
+
+            <!-- Game Title -->
+            <div class="text-center mb-5">
+                <h1 class="font-retro text-xl sm:text-3xl md:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-emerald-300 to-teal-200 leading-relaxed drop-shadow">
+                    CANDRA BROS
+                </h1>
+                <p class="font-retro text-[10px] sm:text-xs text-emerald-400 mt-2 tracking-wider">
+                    MISI STABILKAN GULA DARAH
+                </p>
+            </div>
+
+            <!-- AI Research Assistant Welcome Box -->
+            <div class="bg-slate-800/90 border border-emerald-500/40 rounded-2xl p-4 mb-5 ai-glow">
+                <div class="flex items-start gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-2xl shrink-0 border border-emerald-300 shadow-md">
+                        🤖
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-extrabold text-emerald-300">Asisten AI Riset CANDRA</h3>
+                            <span class="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-600">AI Aktif</span>
+                        </div>
+                        <p id="menu-ai-dialogue" class="text-xs sm:text-sm text-slate-200 mt-1 leading-relaxed">
+                            "Halo Peneliti Muda! Indonesia menempati peringkat ke-5 penderita Diabetes Melitus Tipe 2 di dunia. Ayo kumpulkan <b>Talas Beneng (GI Rendah)</b>, <b>Biji Trembesi</b>, <b>Biji Alpukat</b>, dan <b>Biji Bunga Matahari</b> untuk meracik <b>CANDRA Bar</b> dan kalahkan Monster Gula serta Limbah Plastik!"
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Character Selection (6 Student Researchers from the Paper) -->
+            <div class="mb-5">
+                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+                    Pilih Peneliti Muda SMPN 1 Surakarta:
+                </label>
+                <div id="character-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Legend / Quick Guide -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6 text-[11px]">
+                <div class="bg-slate-800/70 p-2.5 rounded-xl border border-slate-700 flex items-center gap-2">
+                    <span class="text-lg">🥔</span>
+                    <div>
+                        <div class="font-bold text-amber-300">Talas Beneng</div>
+                        <div class="text-slate-400">GI Rendah (-Gula)</div>
+                    </div>
+                </div>
+                <div class="bg-slate-800/70 p-2.5 rounded-xl border border-slate-700 flex items-center gap-2">
+                    <span class="text-lg">🌱</span>
+                    <div>
+                        <div class="font-bold text-emerald-300">Biji Trembesi</div>
+                        <div class="text-slate-400">Flavonoid & Insulin</div>
+                    </div>
+                </div>
+                <div class="bg-slate-800/70 p-2.5 rounded-xl border border-slate-700 flex items-center gap-2">
+                    <span class="text-lg">🍫</span>
+                    <div>
+                        <div class="font-bold text-yellow-400">CANDRA Bar (?)</div>
+                        <div class="text-slate-400">Super Shield 100</div>
+                    </div>
+                </div>
+                <div class="bg-slate-800/70 p-2.5 rounded-xl border border-slate-700 flex items-center gap-2">
+                    <span class="text-lg">📦</span>
+                    <div>
+                        <div class="font-bold text-sky-300">Kertas Biodegrad.</div>
+                        <div class="text-slate-400">Tombol X / Lempar</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="startGame(0)" class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold text-sm sm:text-base pixel-btn flex items-center justify-center gap-2 cursor-pointer">
+                    <span>▶ MULAI MISI RISET</span>
+                </button>
+                <button onclick="openAIModal('chat')" class="py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm pixel-btn flex items-center justify-center gap-2 cursor-pointer">
+                    <span>🤖 TANYA AI & KUIS CANDRA</span>
+                </button>
+            </div>
+
+            <!-- Controls Info -->
+            <div class="mt-4 text-center text-[11px] text-slate-400">
+                Kontrol Keyboard: <b class="text-slate-200">A/D atau ◀/▶</b> Gerak • <b class="text-slate-200">W/Spasi/▲</b> Lompat • <b class="text-slate-200">X/Shift</b> Lempar Kemasan Kertas Biodegradable
+            </div>
+        </div>
+    </div>
+
+    <!-- LEVEL COMPLETE / GAME OVER MODAL -->
+    <div id="result-overlay" class="hidden fixed inset-0 z-30 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="max-w-xl w-full bg-slate-900 border-2 border-emerald-500/60 rounded-3xl p-6 shadow-2xl text-center my-auto">
+            <div id="result-icon" class="text-5xl mb-3">🏆</div>
+            <h2 id="result-title" class="font-retro text-lg sm:text-2xl text-emerald-300 mb-2">LEVEL SELESAI!</h2>
+            <p id="result-subtitle" class="text-xs sm:text-sm text-slate-300 mb-4">Sampel CANDRA Bar berhasil dipanggang di CMBO!</p>
+
+            <!-- Stats Summary -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-800/80 p-3 rounded-2xl border border-slate-700 mb-4 text-xs">
+                <div>
+                    <div class="text-slate-400">Skor Akhir</div>
+                    <div id="res-score" class="font-retro text-sm text-amber-300 mt-1">0</div>
+                </div>
+                <div>
+                    <div class="text-slate-400">Gula Darah</div>
+                    <div id="res-glucose" class="font-retro text-sm text-emerald-400 mt-1">105 mg/dL</div>
+                </div>
+                <div>
+                    <div class="text-slate-400">Bahan Terkumpul</div>
+                    <div id="res-items" class="font-bold text-sm text-sky-300 mt-1">0 Item</div>
+                </div>
+            </div>
+
+            <!-- Dynamic AI Analysis Box -->
+            <div class="bg-slate-800/95 border border-emerald-500/40 rounded-2xl p-4 mb-5 text-left">
+                <div class="flex items-center gap-2 text-emerald-300 font-bold text-xs mb-1">
+                    <span>🤖 Evaluasi & Saran Ilmiah AI CANDRA:</span>
+                </div>
+                <p id="result-ai-analysis" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div id="result-buttons" class="flex flex-col sm:flex-row gap-3 justify-center">
+                <!-- Dynamically filled -->
+            </div>
+        </div>
+    </div>
+
+    <!-- AI ASSISTANT & INTERACTIVE QUIZ MODAL -->
+    <div id="ai-modal" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="max-w-2xl w-full bg-slate-900 border-2 border-indigo-500/60 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-xl">🤖</div>
+                    <div>
+                        <h3 class="font-bold text-sm sm:text-base text-white">Asisten AI Riset CANDRA Bar</h3>
+                        <p class="text-[11px] text-indigo-300">Basis Pengetahuan Karya Ilmiah SMPN 1 Surakarta</p>
+                    </div>
+                </div>
+                <button onclick="closeAIModal()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex gap-2 my-3">
+                <button id="tab-chat" onclick="switchAITab('chat')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">💬 Tanya Jawab Riset AI</button>
+                <button id="tab-quiz" onclick="switchAITab('quiz')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">🧠 Kuis Kilat (+Bonus Energi)</button>
+            </div>
+
+            <!-- Tab Content: AI Chat -->
+            <div id="ai-chat-section" class="flex-1 flex flex-col overflow-hidden">
+                <div id="ai-chat-history" class="flex-1 overflow-y-auto space-y-3 p-3 bg-slate-950/60 rounded-2xl border border-slate-800 mb-3 text-xs sm:text-sm">
+                    <div class="bg-indigo-950/70 border border-indigo-500/40 rounded-xl p-3 text-slate-200">
+                        <b class="text-indigo-300">AI CANDRA:</b> Halo! Silakan klik salah satu topik penelitian di bawah ini atau ketik pertanyaanmu tentang <b>CANDRA Bar</b>, <b>Talas Beneng</b>, <b>Biji Trembesi</b>, <b>Biji Alpukat</b>, <b>CMBO</b>, maupun <b>kemasan biodegradable</b>!
+                    </div>
+                </div>
+
+                <!-- Preset Smart Questions -->
+                <div class="flex flex-wrap gap-1.5 mb-3">
+                    <button onclick="askAIPreset('talas')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-800/60 border border-slate-700 text-[11px] text-emerald-300">🥔 Kenapa Talas Beneng?</button>
+                    <button onclick="askAIPreset('trembesi')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-800/60 border border-slate-700 text-[11px] text-emerald-300">🌱 Manfaat Biji Trembesi & Alpukat?</button>
+                    <button onclick="askAIPreset('cmbo')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-800/60 border border-slate-700 text-[11px] text-amber-300">🔥 Apa itu Oven CMBO (P1-P4)?</button>
+                    <button onclick="askAIPreset('ekonomi')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-800/60 border border-slate-700 text-[11px] text-sky-300">📦 Kemasan Kertas & Biaya?</button>
+                </div>
+
+                <!-- Custom Input -->
+                <form onsubmit="handleCustomAIQuestion(event)" class="flex gap-2">
+                    <input id="ai-user-input" type="text" placeholder="Ketik pertanyaan seputar riset CANDRA Bar..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-indigo-400">
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm">Kirim</button>
+                </form>
+            </div>
+
+            <!-- Tab Content: Interactive Quiz -->
+            <div id="ai-quiz-section" class="hidden flex-1 overflow-y-auto">
+                <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4">
+                    <div class="flex justify-between items-center text-xs text-indigo-300 font-bold mb-2">
+                        <span id="quiz-number">Pertanyaan 1/5</span>
+                        <span>Hadiah: +250 Skor & -15 mg/dL Gula Darah</span>
+                    </div>
+                    <p id="quiz-question" class="text-sm sm:text-base font-bold text-white mb-4"></p>
+                    <div id="quiz-options" class="space-y-2"></div>
+                    <div id="quiz-feedback" class="hidden mt-4 p-3 rounded-xl text-xs sm:text-sm"></div>
+                    <button id="quiz-next-btn" onclick="nextQuizQuestion()" class="hidden mt-3 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-extrabold text-xs sm:text-sm">Pertanyaan Berikutnya ➔</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * CANDRA BROS: MISI STABILKAN GULA DARAH
+ * Inspirasi: Karya Ilmiah "CANDRA Bar: A Combination of Functional Bars Based on
+ * Beneng Taro Flour, Trembesi Seeds, and Avocado Seeds for Glycemic Control"
+ * Oleh Siswa SMPN 1 Surakarta (2026)
+ * ============================================================================
+ */
+
+// --- 1. WEB AUDIO API 8-BIT RETRO SYNTHESIZER ---
+const AudioEngine = {
+    ctx: null,
+    muted: false,
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    },
+    playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if (slideFreq) {
+            osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+    },
+    jump() {
+        this.playTone(260, 'square', 0.18, 0.12, 580);
+    },
+    collect() {
+        this.playTone(587.33, 'sine', 0.09, 0.15);
+        setTimeout(() => this.playTone(880, 'sine', 0.15, 0.15), 70);
+    },
+    powerup() {
+        const notes = [330, 392, 659, 523, 587, 784];
+        notes.forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'square', 0.12, 0.14), i * 75);
+        });
+    },
+    stomp() {
+        this.playTone(180, 'sawtooth', 0.14, 0.18, 65);
+    },
+    throwPaper() {
+        this.playTone(480, 'triangle', 0.1, 0.12, 220);
+    },
+    hurt() {
+        this.playTone(300, 'sawtooth', 0.25, 0.18, 90);
+    },
+    bumpBlock() {
+        this.playTone(150, 'square', 0.1, 0.15, 110);
+    },
+    win() {
+        const melody = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        melody.forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'square', 0.16, 0.15), i * 120);
+        });
+    },
+    gameOver() {
+        const melody = [392, 369.99, 349.23, 329.63, 261.63];
+        melody.forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'sawtooth', 0.24, 0.15), i * 180);
+        });
+    }
+};
+
+function toggleAudio() {
+    AudioEngine.muted = !AudioEngine.muted;
+    document.getElementById('btn-mute').textContent = AudioEngine.muted ? '🔇' : '🔊';
+}
+
+// --- 2. DATA PENELITI & BASIS PENGETAHUAN ILMIAH CANDRA BAR ---
+const RESEARCHERS = [
+    { id: 0, name: 'Rashiva', role: 'Formulasi Talas', hair: '#1e293b', ribbon: '#10b981' },
+    { id: 1, name: 'Olivia', role: 'Analisis Glikemik', hair: '#451a03', ribbon: '#f59e0b' },
+    { id: 2, name: 'Nasywa', role: 'Ekstrak Trembesi', hair: '#0f172a', ribbon: '#3b82f6' },
+    { id: 3, name: 'Zhafira', role: 'Limbah Biji Alpukat', hair: '#3f2e3e', ribbon: '#ec4899' },
+    { id: 4, name: 'Nazhifa', role: 'Uji Organoleptik', hair: '#1c1917', ribbon: '#8b5cf6' },
+    { id: 5, name: 'Cheryl', role: 'Kemasan Eco-Paper', hair: '#27272a', ribbon: '#14b8a6' }
+];
+let selectedResearcher = RESEARCHERS[0];
+
+const AI_KNOWLEDGE_BASE = {
+    talas: "🥔 <b>Talas Beneng (Xanthosoma undipes K. Koch)</b> berasal dari Gunung Karang, Pandeglang. Tepungnya bebas gluten dengan <b>Indeks Glikemik (GI) rendah (43,62–55)</b> dibandingkan nasi putih (70–73). Kandungan pati dan serat tingginya memperlambat penyerapan glukosa sehingga mencegah lonjakan gula darah!",
+    trembesi: "🌱 <b>Biji Trembesi (Samanea saman)</b> & <b>Biji Alpukat (Persea americana)</b> kaya akan senyawa bioaktif <b>flavonoid, polifenol, saponin, dan tanin</b>. Flavonoid merangsang sekresi insulin dari sel β pankreas serta menghambat enzim α-glukosidase yang mengubah karbohidrat menjadi glukosa!",
+    cmbo: "🔥 <b>CMBO (Candra Mini Baking Oven)</b> memakai 3 tahap: (1) Sangrai biji dengan pasir steril agar panas merata, (2) Pencampuran adonan (pisang, tepung talas beneng, bubuk trembesi, susu kambing, gula aren, mentega tawar, biji bunga matahari), dan (3) Pemanggangan perlakuan <b>P1–P4 (150–180°C selama 20–30 menit)</b>.",
+    ekonomi: "📦 <b>Kemasan Kertas Biodegradable</b> menggantikan plastik sekali pakai untuk menekan ancaman <b>mikroplastik</b> di rantai makanan. Secara ekonomi, biaya produksi 1 batch (6 bar) hanya <b>Rp 16.600</b> (72,3% lebih hemat dari snack bar komersial Rp 60.000) dengan harga jual terjangkau Rp 12.000–18.000!"
+};
+
+const QUIZ_DATA = [
+    {
+        q: "Berapakah rentang Indeks Glikemik (GI) tepung Talas Beneng (Xanthosoma undipes) yang menjadikannya baik untuk penderita Diabetes Tipe 2?",
+        options: ["70 – 85 (Tinggi seperti nasi putih)", "43,62 – 55 (Indeks Glikemik Rendah)", "90 – 100 (Sangat Tinggi)"],
+        correct: 1,
+        explanation: "Tepung Talas Beneng memiliki GI rendah (43,62–55) dan serat tinggi sehingga memperlambat pelepasan glukosa ke dalam darah."
+    },
+    {
+        q: "Senyawa bioaktif utama dalam Biji Trembesi dan Biji Alpukat yang membantu merangsang sekresi insulin sel β pankreas adalah...",
+        options: ["Flavonoid & Polifenol", "Kolesterol & Lemak Trans", "Natrium Klorida"],
+        correct: 0,
+        explanation: "Flavonoid dan polifenol berperan sebagai antioksidan kuat sekaligus menghambat enzim α-glukosidase untuk mengontrol gula darah."
+    },
+    {
+        q: "Apa keunggulan utama kemasan CANDRA Bar dibandingkan snack bar konvensional di pasaran?",
+        options: ["Menggunakan plastik berlapis aluminium", "Menggunakan kertas biodegradable ramah lingkungan anti-mikroplastik", "Tidak menggunakan kemasan sama sekali"],
+        correct: 1,
+        explanation: "Indonesia menghasilkan 7,8 juta ton sampah plastik/tahun. Kemasan kertas biodegradable CANDRA Bar mencegah paparan mikroplastik."
+    },
+    {
+        q: "Pada tahap pertama proses CMBO (Candra Mini Baking Oven), media apa yang digunakan untuk menyangrai biji agar panas merata?",
+        options: ["Minyak goreng curah", "Pasir steril", "Air mendidih"],
+        correct: 1,
+        explanation: "Pasir steril digunakan sebagai media penghantar panas saat menyangrai biji agar tidak gosong dan nutrisinya tetap terjaga."
+    },
+    {
+        q: "Berapa persen penghematan biaya produksi CANDRA Bar (Rp 16.600) dibandingkan produk snack bar komersial (Rp 60.000)?",
+        options: ["Sekitar 25%", "Sekitar 50%", "Sekitar 72,3% lebih hemat"],
+        correct: 2,
+        explanation: "Biaya produksi Rp 16.600 vs Rp 60.000 menghasilkan efisiensi biaya 72,3%, sehingga CANDRA Bar terjangkau bagi masyarakat!"
+    }
+];
+let currentQuizIdx = 0;
+
+// Populate Researcher Cards on Menu
+function renderResearcherCards() {
+    const grid = document.getElementById('character-grid');
+    grid.innerHTML = '';
+    RESEARCHERS.forEach((r, idx) => {
+        const active = r.id === selectedResearcher.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-2.5 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 cursor-pointer ${
+            active
+                ? 'bg-emerald-900/60 border-emerald-400 shadow-lg scale-[1.02]'
+                : 'bg-slate-800/70 border-slate-700 hover:border-slate-500'
+        }`;
+        btn.innerHTML = `
+            <div class="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-slate-900 font-extrabold text-xs border-2" style="border-color:${r.ribbon}">
+                👩‍🔬
+            </div>
+            <div class="overflow-hidden">
+                <div class="text-xs font-extrabold text-white truncate">${r.name}</div>
+                <div class="text-[10px] text-emerald-300 truncate">${r.role}</div>
+            </div>
+        `;
+        btn.onclick = () => {
+            selectedResearcher = r;
+            renderResearcherCards();
+            AudioEngine.collect();
+        };
+        grid.appendChild(btn);
+    });
+}
+renderResearcherCards();
+
+// --- 3. GAME ENGINE & LEVEL DEFINITIONS ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameState = 'MENU'; // MENU, PLAYING, PAUSED, LEVEL_WIN, GAME_OVER
+let currentLevelIndex = 0;
+let score = 0;
+let bloodGlucose = 120; // Normal baseline: 120 mg/dL (Game Over if >= 250 mg/dL or fall in pit)
+let taroCount = 0;
+let seedCount = 0;
+let paperAmmo = 4;
+let highGlucoseHits = 0;
+let plasticHits = 0;
+
+// Physics & Camera
+const GRAVITY = 0.58;
+const TILE_SIZE = 44;
+let cameraX = 0;
+let screenShake = 0;
+let particles = [];
+let floatingTexts = [];
+let projectiles = [];
+
+// Player Object
+const player = {
+    x: 80,
+    y: 200,
+    w: 32,
+    h: 44,
+    vx: 0,
+    vy: 0,
+    speed: 4.5,
+    jumpPower: -12.2,
+    grounded: false,
+    facing: 1, // 1 right, -1 left
+    superTimer: 0, // Glycemic Shield / Super CANDRA mode (frames)
+    invulnTimer: 0,
+    animFrame: 0
+};
+
+// Level Configurations (Inspired by the Paper's Journey)
+const LEVELS = [
+    {
+        name: "Level 1: Kebun Talas Beneng Gunung Karang",
+        subtitle: "Kumpulkan umbi Talas Beneng (GI Rendah) & hindari lonjakan cokelat manis!",
+        skyTop: "#38bdf8",
+        skyBottom: "#bae6fd",
+        bgAccent: "#15803d",
+        groundColor: "#78350f",
+        grassColor: "#22c55e",
+        theme: "taro_farm",
+        length: 3300,
+        platforms: [
+            // Ground segments (x, y, w, h)
+            { x: 0, y: 460, w: 950, h: 140 },
+            { x: 1040, y: 460, w: 780, h: 140 },
+            { x: 1920, y: 460, w: 680, h: 140 },
+            { x: 2690, y: 460, w: 750, h: 140 },
+            // Floating platforms
+            { x: 320, y: 340, w: 140, h: 24 },
+            { x: 640, y: 310, w: 160, h: 24 },
+            { x: 1180, y: 340, w: 150, h: 24 },
+            { x: 1480, y: 270, w: 160, h: 24 },
+            { x: 2080, y: 330, w: 180, h: 24 },
+            { x: 2380, y: 260, w: 140, h: 24 },
+            { x: 2820, y: 330, w: 150, h: 24 }
+        ],
+        mysteryBlocks: [
+            { x: 375, y: 230, type: 'candra_bar', hit: false },
+            { x: 700, y: 200, type: 'paper_pack', hit: false },
+            { x: 1540, y: 160, type: 'candra_bar', hit: false },
+            { x: 2150, y: 210, type: 'seeds', hit: false }
+        ],
+        items: [
+            { x: 220, y: 410, type: 'taro' },
+            { x: 350, y: 295, type: 'taro' },
+            { x: 400, y: 295, type: 'sunflower' },
+            { x: 670, y: 265, type: 'trembesi' },
+            { x: 730, y: 265, type: 'avocado' },
+            { x: 980, y: 360, type: 'sunflower' },
+            { x: 1220, y: 295, type: 'taro' },
+            { x: 1510, y: 225, type: 'trembesi' },
+            { x: 1570, y: 225, type: 'taro' },
+            { x: 1850, y: 350, type: 'avocado' },
+            { x: 2120, y: 285, type: 'taro' },
+            { x: 2420, y: 215, type: 'sunflower' },
+            { x: 2860, y: 285, type: 'trembesi' }
+        ],
+        enemies: [
+            { x: 520, y: 422, type: 'choco', minX: 430, maxX: 680, vx: -1.5 },
+            { x: 820, y: 422, type: 'choco', minX: 720, maxX: 910, vx: 1.6 },
+            { x: 1320, y: 422, type: 'plastic', minX: 1120, maxX: 1460, vx: -1.7 },
+            { x: 1650, y: 422, type: 'choco', minX: 1500, maxX: 1780, vx: 1.8 },
+            { x: 2220, y: 422, type: 'plastic', minX: 1960, maxX: 2350, vx: -1.9 },
+            { x: 2950, y: 422, type: 'choco', minX: 2740, maxX: 3060, vx: -1.8 }
+        ],
+        goalX: 3180
+    },
+    {
+        name: "Level 2: Hutan Pohon Trembesi Rindang",
+        subtitle: "Panen Biji Trembesi kaya flavonoid untuk meredam lonjakan glukosa!",
+        skyTop: "#065f46",
+        skyBottom: "#6ee7b7",
+        bgAccent: "#064e3b",
+        groundColor: "#451a03",
+        grassColor: "#10b981",
+        theme: "trembesi_forest",
+        length: 3600,
+        platforms: [
+            { x: 0, y: 460, w: 760, h: 140 },
+            { x: 860, y: 460, w: 640, h: 140 },
+            { x: 1610, y: 460, w: 580, h: 140 },
+            { x: 2300, y: 460, w: 620, h: 140 },
+            { x: 3020, y: 460, w: 720, h: 140 },
+            // Canopy branches
+            { x: 280, y: 345, w: 140, h: 24 },
+            { x: 520, y: 265, w: 150, h: 24 },
+            { x: 960, y: 330, w: 160, h: 24 },
+            { x: 1240, y: 250, w: 150, h: 24 },
+            { x: 1740, y: 330, w: 140, h: 24 },
+            { x: 1980, y: 245, w: 160, h: 24 },
+            { x: 2440, y: 320, w: 170, h: 24 },
+            { x: 2720, y: 240, w: 140, h: 24 }
+        ],
+        mysteryBlocks: [
+            { x: 575, y: 155, type: 'candra_bar', hit: false },
+            { x: 1020, y: 215, type: 'paper_pack', hit: false },
+            { x: 2040, y: 135, type: 'candra_bar', hit: false },
+            { x: 2770, y: 130, type: 'paper_pack', hit: false }
+        ],
+        items: [
+            { x: 310, y: 300, type: 'trembesi' },
+            { x: 550, y: 220, type: 'avocado' },
+            { x: 610, y: 220, type: 'trembesi' },
+            { x: 800, y: 360, type: 'sunflower' },
+            { x: 1000, y: 285, type: 'taro' },
+            { x: 1280, y: 205, type: 'trembesi' },
+            { x: 1550, y: 350, type: 'avocado' },
+            { x: 1780, y: 285, type: 'trembesi' },
+            { x: 2020, y: 200, type: 'sunflower' },
+            { x: 2240, y: 350, type: 'taro' },
+            { x: 2490, y: 275, type: 'trembesi' },
+            { x: 2760, y: 195, type: 'avocado' },
+            { x: 3150, y: 410, type: 'sunflower' }
+        ],
+        enemies: [
+            { x: 460, y: 422, type: 'choco', minX: 350, maxX: 700, vx: -2.0 },
+            { x: 1050, y: 422, type: 'plastic', minX: 900, maxX: 1220, vx: 2.1 },
+            { x: 1350, y: 422, type: 'choco', minX: 1180, maxX: 1460, vx: -2.0 },
+            { x: 1850, y: 422, type: 'plastic', minX: 1650, maxX: 2120, vx: -2.2 },
+            { x: 2550, y: 422, type: 'choco', minX: 2350, maxX: 2850, vx: 2.3 },
+            { x: 3250, y: 422, type: 'plastic', minX: 3060, maxX: 3380, vx: -2.1 }
+        ],
+        goalX: 3480
+    },
+    {
+        name: "Level 3: Lab Anti-Limbah & CMBO Baking",
+        subtitle: "Lawan Monster Mikroplastik dengan Kemasan Kertas Biodegradable menuju Oven CMBO!",
+        skyTop: "#1e1b4b",
+        skyBottom: "#0f766e",
+        bgAccent: "#115e59",
+        groundColor: "#334155",
+        grassColor: "#14b8a6",
+        theme: "cmbo_lab",
+        length: 3900,
+        platforms: [
+            { x: 0, y: 460, w: 680, h: 140 },
+            { x: 790, y: 460, w: 560, h: 140 },
+            { x: 1470, y: 460, w: 540, h: 140 },
+            { x: 2130, y: 460, w: 580, h: 140 },
+            { x: 2830, y: 460, w: 520, h: 140 },
+            { x: 3450, y: 460, w: 600, h: 140 },
+            // Lab catwalks
+            { x: 260, y: 340, w: 130, h: 22 },
+            { x: 480, y: 255, w: 140, h: 22 },
+            { x: 890, y: 325, w: 150, h: 22 },
+            { x: 1140, y: 235, w: 140, h: 22 },
+            { x: 1580, y: 320, w: 150, h: 22 },
+            { x: 1820, y: 230, w: 140, h: 22 },
+            { x: 2260, y: 320, w: 160, h: 22 },
+            { x: 2520, y: 235, w: 150, h: 22 },
+            { x: 2960, y: 315, w: 160, h: 22 }
+        ],
+        mysteryBlocks: [
+            { x: 530, y: 145, type: 'candra_bar', hit: false },
+            { x: 945, y: 210, type: 'paper_pack', hit: false },
+            { x: 1870, y: 120, type: 'candra_bar', hit: false },
+            { x: 2575, y: 125, type: 'paper_pack', hit: false },
+            { x: 3020, y: 200, type: 'candra_bar', hit: false }
+        ],
+        items: [
+            { x: 300, y: 295, type: 'taro' },
+            { x: 520, y: 210, type: 'trembesi' },
+            { x: 730, y: 350, type: 'avocado' },
+            { x: 930, y: 280, type: 'sunflower' },
+            { x: 1180, y: 190, type: 'trembesi' },
+            { x: 1410, y: 350, type: 'taro' },
+            { x: 1620, y: 275, type: 'avocado' },
+            { x: 1860, y: 185, type: 'sunflower' },
+            { x: 2070, y: 345, type: 'trembesi' },
+            { x: 2310, y: 275, type: 'taro' },
+            { x: 2560, y: 190, type: 'trembesi' },
+            { x: 2770, y: 345, type: 'avocado' },
+            { x: 3010, y: 270, type: 'sunflower' },
+            { x: 3540, y: 410, type: 'trembesi' }
+        ],
+        enemies: [
+            { x: 440, y: 422, type: 'plastic', minX: 320, maxX: 640, vx: -2.2 },
+            { x: 960, y: 422, type: 'choco', minX: 830, maxX: 1300, vx: 2.3 },
+            { x: 1650, y: 422, type: 'plastic', minX: 1510, maxX: 1960, vx: -2.4 },
+            { x: 2300, y: 422, type: 'choco', minX: 2170, maxX: 2450, vx: 2.4 },
+            { x: 2550, y: 422, type: 'plastic', minX: 2400, maxX: 2680, vx: -2.5 },
+            { x: 3050, y: 422, type: 'plastic', minX: 2870, maxX: 3310, vx: -2.5 },
+            { x: 3580, y: 422, type: 'choco', minX: 3480, maxX: 3680, vx: 2.2 }
+        ],
+        goalX: 3760
+    }
+];
+
+let activeLevel = null;
+
+// --- 4. INPUT HANDLING (KEYBOARD & TOUCH) ---
+const keys = { left: false, right: false, up: false };
+
+window.addEventListener('keydown', (e) => {
+    if (gameState !== 'PLAYING') return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+        e.preventDefault();
+        tryJump();
+    }
+    if (e.code === 'KeyX' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        throwBiodegradablePaper();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.up = false;
+});
+
+// Touch Controls Binding
+function bindTouchButton(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); onDown(); }, { passive: false });
+    el.addEventListener('touchend', (e) => { e.preventDefault(); if (onUp) onUp(); }, { passive: false });
+    el.addEventListener('mousedown', (e) => { e.preventDefault(); onDown(); });
+    el.addEventListener('mouseup', (e) => { e.preventDefault(); if (onUp) onUp(); });
+    el.addEventListener('mouseleave', () => { if (onUp) onUp(); });
+}
+
+bindTouchButton('touch-left', () => keys.left = true, () => keys.left = false);
+bindTouchButton('touch-right', () => keys.right = true, () => keys.right = false);
+bindTouchButton('touch-jump', () => tryJump(), null);
+bindTouchButton('touch-throw', () => throwBiodegradablePaper(), null);
+
+function tryJump() {
+    if (gameState !== 'PLAYING') return;
+    if (player.grounded) {
+        player.vy = player.superTimer > 0 ? player.jumpPower * 1.08 : player.jumpPower;
+        player.grounded = false;
+        AudioEngine.jump();
+        spawnParticles(player.x + player.w / 2, player.y + player.h, '#e2e8f0', 6);
+    }
+}
+
+function throwBiodegradablePaper() {
+    if (gameState !== 'PLAYING') return;
+    // Unlimited throws during Super CANDRA mode, otherwise uses paperAmmo
+    if (player.superTimer <= 0 && paperAmmo <= 0) {
+        showAIToast("Kemasan Kertas Biodegradable habis! Ambil kotak '?' untuk mengisi ulang kemasan ramah lingkungan.");
+        return;
+    }
+    if (player.superTimer <= 0) {
+        paperAmmo--;
+        updateHUD();
+    }
+    AudioEngine.throwPaper();
+    projectiles.push({
+        x: player.facing === 1 ? player.x + player.w : player.x - 18,
+        y: player.y + 16,
+        w: 18,
+        h: 14,
+        vx: player.facing * 8.5,
+        vy: -1.5,
+        life: 90
+    });
+}
+
+// --- 5. GAME FLOW & STATE MANAGEMENT ---
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function startGame(levelIdx = 0) {
+    AudioEngine.init();
+    currentLevelIndex = levelIdx;
+    if (levelIdx === 0) {
+        score = 0;
+        bloodGlucose = 120;
+        taroCount = 0;
+        seedCount = 0;
+        paperAmmo = 4;
+        highGlucoseHits = 0;
+        plasticHits = 0;
+    }
+    loadLevel(levelIdx);
+    document.getElementById('menu-overlay').classList.add('hidden');
+    document.getElementById('result-overlay').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('touch-controls').classList.remove('hidden');
+    gameState = 'PLAYING';
+
+    // Show contextual AI scientific tip at level start
+    const levelTips = [
+        "Tip AI: Tepung Talas Beneng punya Indeks Glikemik rendah (43,62–55). Kumpulkan untuk menjaga gula darah di zona hijau (80–140 mg/dL)!",
+        "Tip AI: Biji Trembesi mengandung flavonoid & saponin yang merangsang sekresi insulin alami. Cari kotak '?' untuk mendapatkan CANDRA Bar!",
+        "Tip AI: Gunakan Kemasan Kertas Biodegradable (tombol X/Lempar) untuk menghancurkan Monster Mikroplastik sebelum mencapai oven CMBO!"
+    ];
+    showAIToast(levelTips[levelIdx] || levelTips[0]);
+}
+
+function loadLevel(idx) {
+    // Deep clone level entities so retries work cleanly
+    const template = LEVELS[idx];
+    activeLevel = {
+        ...template,
+        platforms: template.platforms.map(p => ({ ...p })),
+        mysteryBlocks: template.mysteryBlocks.map(b => ({ ...b, bounceY: 0 })),
+        items: template.items.map(it => ({ ...it, collected: false, bobOffset: Math.random() * Math.PI * 2 })),
+        enemies: template.enemies.map(en => ({ ...en, w: 36, h: 36, alive: true, squashTimer: 0 }))
+    };
+
+    player.x = 80;
+    player.y = 300;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = false;
+    player.facing = 1;
+    player.superTimer = 0;
+    player.invulnTimer = 0;
+
+    cameraX = 0;
+    particles = [];
+    floatingTexts = [];
+    projectiles = [];
+
+    document.getElementById('hud-char-name').textContent = `Peneliti ${selectedResearcher.name}`;
+    document.getElementById('hud-level-name').textContent = activeLevel.name;
+    updateHUD();
+}
+
+function updateHUD() {
+    document.getElementById('hud-score').textContent = String(score).padStart(4, '0');
+    document.getElementById('hud-taro').textContent = taroCount;
+    document.getElementById('hud-seeds').textContent = seedCount;
+    document.getElementById('hud-ammo').textContent = player.superTimer > 0 ? '∞' : paperAmmo;
+
+    const gVal = Math.round(bloodGlucose);
+    const valEl = document.getElementById('hud-glucose-val');
+    const statusEl = document.getElementById('hud-glucose-status');
+    const barEl = document.getElementById('hud-glucose-bar');
+
+    valEl.textContent = gVal;
+    // Map 70..250 mg/dL to 5%..100% bar width
+    const pct = Math.max(5, Math.min(100, ((gVal - 70) / 180) * 100));
+    barEl.style.width = pct + '%';
+
+    if (gVal <= 140) {
+        valEl.className = 'font-retro text-emerald-400 text-xs sm:text-sm';
+        statusEl.textContent = 'NORMAL';
+        statusEl.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+    } else if (gVal < 200) {
+        valEl.className = 'font-retro text-amber-400 text-xs sm:text-sm';
+        statusEl.textContent = 'WASPADA';
+        statusEl.className = 'px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40';
+    } else {
+        valEl.className = 'font-retro text-rose-400 text-xs sm:text-sm animate-pulse';
+        statusEl.textContent = 'HIPERGLIKEMIA!';
+        statusEl.className = 'px-1.5 py-0.5 rounded text-[10px] bg-rose-500/30 text-rose-200 border border-rose-500/60';
+    }
+
+    const shieldBadge = document.getElementById('hud-shield-badge');
+    if (player.superTimer > 0) {
+        shieldBadge.classList.remove('hidden');
+    } else {
+        shieldBadge.classList.add('hidden');
+    }
+}
+
+let toastTimeout = null;
+function showAIToast(msg) {
+    const toast = document.getElementById('ai-toast');
+    document.getElementById('ai-toast-text').innerHTML = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+    }, 4800);
+}
+
+// --- 6. PHYSICS & COLLISION UPDATE LOOP ---
+function update() {
+    if (gameState !== 'PLAYING') return;
+
+    // Timers
+    if (player.superTimer > 0) {
+        player.superTimer--;
+        if (player.superTimer === 0) updateHUD();
+    }
+    if (player.invulnTimer > 0) player.invulnTimer--;
+    if (screenShake > 0) screenShake--;
+
+    // Horizontal Movement
+    const moveSpeed = player.superTimer > 0 ? player.speed * 1.28 : player.speed;
+    if (keys.left) {
+        player.vx = -moveSpeed;
+        player.facing = -1;
+        player.animFrame += 0.2;
+    } else if (keys.right) {
+        player.vx = moveSpeed;
+        player.facing = 1;
+        player.animFrame += 0.2;
+    } else {
+        player.vx *= 0.78;
+        if (Math.abs(player.vx) < 0.2) player.vx = 0;
+        player.animFrame = 0;
+    }
+
+    player.x += player.vx;
+    if (player.x < 0) player.x = 0;
+
+    // Horizontal Platform Collision
+    for (const p of activeLevel.platforms) {
+        if (rectsOverlap(player, p)) {
+            if (player.vx > 0) player.x = p.x - player.w;
+            else if (player.vx < 0) player.x = p.x + p.w;
+        }
+    }
+
+    // Vertical Movement & Gravity
+    player.vy += GRAVITY;
+    player.y += player.vy;
+    player.grounded = false;
+
+    // Vertical Platform Collision
+    for (const p of activeLevel.platforms) {
+        if (rectsOverlap(player, p)) {
+            if (player.vy > 0) {
+                player.y = p.y - player.h;
+                player.vy = 0;
+                player.grounded = true;
+            } else if (player.vy < 0) {
+                player.y = p.y + p.h;
+                player.vy = 0;
+            }
+        }
+    }
+
+    // Mystery Blocks (?) Collision
+    for (const b of activeLevel.mysteryBlocks) {
+        if (b.bounceY < 0) b.bounceY += 1.5;
+        const blockRect = { x: b.x, y: b.y + b.bounceY, w: 38, h: 38 };
+        if (rectsOverlap(player, blockRect)) {
+            if (player.vy > 0 && player.y + player.h - player.vy <= b.y + 8) {
+                player.y = b.y - player.h;
+                player.vy = 0;
+                player.grounded = true;
+            } else if (player.vy < 0 && player.y - player.vy >= b.y + 30) {
+                player.y = b.y + 38;
+                player.vy = 1.5;
+                if (!b.hit) {
+                    b.hit = true;
+                    b.bounceY = -10;
+                    triggerMysteryBlock(b);
+                } else {
+                    AudioEngine.bumpBlock();
+                }
+            } else {
+                if (player.vx > 0) player.x = b.x - player.w;
+                else if (player.vx < 0) player.x = b.x + 38;
+            }
+        }
+    }
+
+    // Pit Fall Check
+    if (player.y > 640) {
+        AudioEngine.gameOver();
+        triggerEndScreen(false, "Peneliti terjatuh ke jurang! Tetap fokus menjaga keseimbangan langkah dan kadar glukosa.");
+        return;
+    }
+
+    // Collectibles Interaction
+    for (const it of activeLevel.items) {
+        if (it.collected) continue;
+        it.bobOffset += 0.08;
+        const itemRect = { x: it.x - 14, y: it.y - 14 + Math.sin(it.bobOffset) * 4, w: 28, h: 28 };
+        if (rectsOverlap(player, itemRect)) {
+            it.collected = true;
+            collectIngredient(it);
+        }
+    }
+
+    // Projectiles (Biodegradable Paper Packaging)
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const proj = projectiles[i];
+        proj.x += proj.vx;
+        proj.vy += 0.25;
+        proj.y += proj.vy;
+        proj.life--;
+
+        // Bounce off ground
+        for (const p of activeLevel.platforms) {
+            if (rectsOverlap(proj, p) && proj.vy > 0) {
+                proj.y = p.y - proj.h;
+                proj.vy = -4.5;
+            }
+        }
+
+        // Hit Enemies
+        let hitEnemy = false;
+        for (const en of activeLevel.enemies) {
+            if (!en.alive) continue;
+            if (rectsOverlap(proj, en)) {
+                en.alive = false;
+                en.squashTimer = 25;
+                hitEnemy = true;
+                AudioEngine.stomp();
+                score += 200;
+                spawnParticles(en.x + 18, en.y + 18, '#38bdf8', 12);
+                addFloatingText(en.x, en.y - 10, "+200 ECO-HIT!", "#38bdf8");
+                updateHUD();
+                break;
+            }
+        }
+
+        if (hitEnemy || proj.life <= 0) {
+            projectiles.splice(i, 1);
+        }
+    }
+
+    // Enemies Update & Collision
+    for (const en of activeLevel.enemies) {
+        if (!en.alive) {
+            if (en.squashTimer > 0) en.squashTimer--;
+            continue;
+        }
+        en.x += en.vx;
+        if (en.x <= en.minX || en.x + en.w >= en.maxX) {
+            en.vx *= -1;
+        }
+
+        if (rectsOverlap(player, en)) {
+            // Check if stomping from above or in Super CANDRA Shield mode
+            const isStomp = player.vy > 0 && (player.y + player.h - player.vy) <= en.y + 16;
+            if (isStomp || player.superTimer > 0) {
+                en.alive = false;
+                en.squashTimer = 25;
+                if (isStomp) player.vy = -9.5;
+                AudioEngine.stomp();
+                score += 150;
+                bloodGlucose = Math.max(85, bloodGlucose - 5);
+                spawnParticles(en.x + 18, en.y + 18, en.type === 'choco' ? '#92400e' : '#94a3b8', 12);
+                addFloatingText(en.x, en.y - 10, "+150 STOMP!", "#34d399");
+                updateHUD();
+            } else if (player.invulnTimer <= 0) {
+                // Player takes glycemic spike / microplastic damage
+                AudioEngine.hurt();
+                screenShake = 12;
+                player.invulnTimer = 75;
+                player.vy = -7;
+                player.vx = -player.facing * 5;
+
+                if (en.type === 'choco') {
+                    bloodGlucose += 42;
+                    highGlucoseHits++;
+                    addFloatingText(player.x, player.y - 15, "+42 mg/dL LONJAKAN GULA!", "#fb7185");
+                    showAIToast("⚠️ Awas Cokelat Manis Berlebih! Gula darah melonjak. Ambil Talas Beneng atau Biji Trembesi untuk menormalkannya!");
+                } else {
+                    bloodGlucose += 30;
+                    plasticHits++;
+                    addFloatingText(player.x, player.y - 15, "+30 STRES MIKROPLASTIK!", "#f43f5e");
+                    showAIToast("⚠️ Monster Sampah Plastik! Tekan X / tombol LEMPAR untuk meluncurkan Kemasan Kertas Biodegradable!");
+                }
+
+                updateHUD();
+                if (bloodGlucose >= 250) {
+                    AudioEngine.gameOver();
+                    triggerEndScreen(false, "Kadar Gula Darah mencapai 250 mg/dL (Hiperglikemia Berat)! Riset perlu diulang untuk menstabilkan glukosa.");
+                    return;
+                }
+            }
+        }
+    }
+
+    // Update Particles & Floating Texts
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.2;
+        pt.life--;
+        if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 0.9;
+        ft.life--;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    // Goal Check (CMBO Oven / Lab Flag)
+    if (player.x + player.w >= activeLevel.goalX) {
+        AudioEngine.win();
+        score += 500;
+        triggerEndScreen(true);
+        return;
+    }
+
+    // Smooth Camera Follow
+    const targetCamX = player.x - canvas.width * 0.35;
+    cameraX += (targetCamX - cameraX) * 0.12;
+    cameraX = Math.max(0, Math.min(activeLevel.length - canvas.width + 200, cameraX));
+}
+
+function triggerMysteryBlock(block) {
+    if (block.type === 'candra_bar') {
+        // Spawn Super CANDRA Bar power-up directly to player!
+        AudioEngine.powerup();
+        player.superTimer = 600; // 10 seconds at 60fps
+        bloodGlucose = 100; // Optimal normalized glucose!
+        score += 400;
+        paperAmmo += 3;
+        spawnParticles(block.x + 19, block.y - 10, '#fbbf24', 22);
+        addFloatingText(block.x - 20, block.y - 25, "SUPER CANDRA BAR! (100 mg/dL)", "#fbbf24");
+        showAIToast("🍫 POWER-UP CANDRA BAR! Kombinasi Talas Beneng, Biji Trembesi, Alpukat & Bunga Matahari menormalkan gula darah ke 100 mg/dL + Perisai Antioksidan!");
+    } else if (block.type === 'paper_pack') {
+        AudioEngine.collect();
+        paperAmmo += 5;
+        score += 200;
+        spawnParticles(block.x + 19, block.y - 10, '#38bdf8', 15);
+        addFloatingText(block.x - 10, block.y - 25, "+5 KEMASAN BIODEGRADABLE!", "#38bdf8");
+        showAIToast("📦 Stok Kemasan Kertas Biodegradable bertambah +5! Gunakan untuk melawan Monster Limbah Plastik tanpa polusi mikroplastik.");
+    } else {
+        AudioEngine.collect();
+        seedCount += 2;
+        bloodGlucose = Math.max(85, bloodGlucose - 18);
+        score += 250;
+        spawnParticles(block.x + 19, block.y - 10, '#34d399', 15);
+        addFloatingText(block.x - 10, block.y - 25, "EKSTRAK FLAVONOID (-18 mg/dL)", "#34d399");
+    }
+    updateHUD();
+}
+
+function collectIngredient(it) {
+    AudioEngine.collect();
+    if (it.type === 'taro') {
+        taroCount++;
+        score += 100;
+        bloodGlucose = Math.max(85, bloodGlucose - 10);
+        spawnParticles(it.x, it.y, '#f59e0b', 10);
+        addFloatingText(it.x, it.y - 10, "+100 Talas (-10 mg/dL)", "#fcd34d");
+    } else if (it.type === 'trembesi') {
+        seedCount++;
+        score += 150;
+        bloodGlucose = Math.max(85, bloodGlucose - 14);
+        spawnParticles(it.x, it.y, '#10b981', 12);
+        addFloatingText(it.x, it.y - 10, "+150 Biji Trembesi (-14)", "#34d399");
+    } else if (it.type === 'avocado') {
+        seedCount++;
+        score += 150;
+        bloodGlucose = Math.max(85, bloodGlucose - 12);
+        spawnParticles(it.x, it.y, '#84cc16', 12);
+        addFloatingText(it.x, it.y - 10, "+150 Biji Alpukat (-12)", "#bef264");
+    } else if (it.type === 'sunflower') {
+        seedCount++;
+        score += 200;
+        bloodGlucose = Math.max(85, bloodGlucose - 6);
+        spawnParticles(it.x, it.y, '#eab308', 12);
+        addFloatingText(it.x, it.y - 10, "+200 Biji Matahari!", "#fef08a");
+    }
+    updateHUD();
+}
+
+function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x,
+            y,
+            vx: (Math.random() - 0.5) * 6,
+            vy: (Math.random() - 1) * 5,
+            size: Math.random() * 5 + 3,
+            color,
+            life: 25 + Math.random() * 15
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 55 });
+}
+
+// --- 7. END SCREEN & AI DYNAMIC EVALUATION ---
+function triggerEndScreen(isWin, failReason = "") {
+    gameState = isWin ? 'LEVEL_WIN' : 'GAME_OVER';
+    document.getElementById('result-overlay').classList.remove('hidden');
+
+    const iconEl = document.getElementById('result-icon');
+    const titleEl = document.getElementById('result-title');
+    const subEl = document.getElementById('result-subtitle');
+    const aiTextEl = document.getElementById('result-ai-analysis');
+    const btnsEl = document.getElementById('result-buttons');
+
+    document.getElementById('res-score').textContent = score;
+    document.getElementById('res-glucose').textContent = `${Math.round(bloodGlucose)} mg/dL`;
+    document.getElementById('res-items').textContent = `${taroCount + seedCount} Bahan`;
+
+    if (isWin) {
+        const isFinalLevel = currentLevelIndex === LEVELS.length - 1;
+        iconEl.textContent = isFinalLevel ? '🎓🏆' : '🔥🍪';
+        titleEl.textContent = isFinalLevel ? 'MISI RISET SEMPURNA!' : 'TAHAP RISET BERHASIL!';
+        titleEl.className = 'font-retro text-lg sm:text-2xl text-emerald-300 mb-2';
+        subEl.textContent = isFinalLevel
+            ? `Selamat Peneliti ${selectedResearcher.name}! CANDRA Bar siap diproduksi dengan efisiensi biaya 72,3%!`
+            : `Adonan berhasil dipanggang di CMBO (Candra Mini Baking Oven) suhu 150–180°C!`;
+
+        // Dynamic AI Analysis based on player's gameplay metrics
+        let analysis = `Luar biasa, <b>${selectedResearcher.name}</b>! Kadar gula darah akhir tercatat <b>${Math.round(bloodGlucose)} mg/dL</b> `;
+        if (bloodGlucose <= 130) {
+            analysis += `(sangat stabil!). Sinergi serat <b>Talas Beneng (GI 43,62–55)</b> dan <b>flavonoid Biji Trembesi</b> terbukti efektif menahan laju absorpsi glukosa.`;
+        } else {
+            analysis += `(cukup terkendali, namun sempat mengalami lonjakan). Pada tahap berikutnya, kumpulkan lebih banyak <b>Biji Alpukat & Trembesi</b> sebagai inhibitor enzim α-glukosidase.`;
+        }
+        aiTextEl.innerHTML = analysis;
+
+        btnsEl.innerHTML = isFinalLevel
+            ? `
+                <button onclick="startGame(0)" class="py-3 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm pixel-btn cursor-pointer">🔄 Main Lagi dari Awal</button>
+                <button onclick="openAIModal('quiz')" class="py-3 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm pixel-btn cursor-pointer">🧠 Ikuti Kuis Ilmiah AI</button>
+              `
+            : `
+                <button onclick="startGame(${currentLevelIndex + 1})" class="py-3 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm pixel-btn cursor-pointer">▶ Lanjut ke Level ${currentLevelIndex + 2}</button>
+                <button onclick="openAIModal('chat')" class="py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm pixel-btn cursor-pointer">🤖 Diskusi AI</button>
+              `;
+    } else {
+        iconEl.textContent = '📉🩺';
+        titleEl.textContent = 'RISET TERHENTI!';
+        titleEl.className = 'font-retro text-lg sm:text-2xl text-rose-400 mb-2';
+        subEl.textContent = failReason;
+
+        let advice = "";
+        if (highGlucoseHits >= plasticHits) {
+            advice = `<b>Diagnosis AI:</b> Kamu terlalu sering terpapar <i>Sugary Choco-Blob</i> (konsumsi cokelat manis berlebih memicu resistensi insulin). Solusi ilmiah dari makalah SMPN 1 Surakarta: ganti camilan tinggi gula dengan <b>CANDRA Bar</b> berbahan Talas Beneng & Biji Trembesi!`;
+        } else {
+            advice = `<b>Diagnosis AI:</b> Monster Sampah Plastik menghambat perjalanan risetmu. Ingat bahwa Indonesia menghasilkan 7,8 juta ton sampah plastik/tahun! Gunakan proyektil <b>Kemasan Kertas Biodegradable (tombol X/Lempar)</b> untuk mengatasinya.`;
+        }
+        aiTextEl.innerHTML = advice;
+
+        btnsEl.innerHTML = `
+            <button onclick="startGame(${currentLevelIndex})" class="py-3 px-6 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm pixel-btn cursor-pointer">🔄 Ulangi Level Ini</button>
+            <button onclick="returnToMenu()" class="py-3 px-4 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm pixel-btn cursor-pointer">🏠 Menu Utama</button>
+        `;
+    }
+}
+
+function returnToMenu() {
+    gameState = 'MENU';
+    document.getElementById('result-overlay').classList.add('hidden');
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touch-controls').classList.add('hidden');
+    document.getElementById('menu-overlay').classList.remove('hidden');
+}
+
+// --- 8. RETRO PIXEL-VECTOR RENDERER ---
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // If in Menu, draw an animated scenic preview background
+    const lvl = activeLevel || LEVELS[0];
+
+    // Sky Gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    skyGrad.addColorStop(0, lvl.skyTop);
+    skyGrad.addColorStop(1, lvl.skyBottom);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Responsive Vertical Scale so 600px virtual world fits any screen height cleanly
+    const scaleY = canvas.height / 600;
+    ctx.save();
+    ctx.scale(scaleY, scaleY);
+
+    if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    }
+
+    const cam = gameState === 'MENU' ? (Date.now() * 0.03) % 1200 : cameraX;
+
+    // Parallax Background Layer 1: Mount Karang & Indonesian Nature / Lab
+    drawBackgroundScenery(lvl, cam);
+
+    // Apply Camera Translation for World Objects
+    ctx.save();
+    ctx.translate(-cam, 0);
+
+    // Draw Platforms (Earth & Tropical Grass / Lab Floor)
+    for (const p of lvl.platforms) {
+        // Dirt / Base
+        ctx.fillStyle = lvl.groundColor;
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+
+        // Pixel texture dots in dirt
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        for (let gx = p.x + 10; gx < p.x + p.w - 10; gx += 28) {
+            ctx.fillRect(gx, p.y + 18, 8, 8);
+            if (p.h > 40) ctx.fillRect(gx + 12, p.y + 42, 10, 8);
+        }
+
+        // Top Grass / Lab Trim
+        ctx.fillStyle = lvl.grassColor;
+        ctx.fillRect(p.x, p.y, p.w, 12);
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillRect(p.x, p.y, p.w, 3);
+    }
+
+    // Draw Mystery Blocks ('?')
+    for (const b of lvl.mysteryBlocks) {
+        const by = b.y + (b.bounceY || 0);
+        ctx.fillStyle = b.hit ? '#64748b' : '#f59e0b';
+        ctx.fillRect(b.x, by, 38, 38);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(b.x, by, 38, 38);
+
+        if (!b.hit) {
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = 'bold 20px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('?', b.x + 19, by + 27);
+        }
+    }
+
+    // Draw Collectibles (Talas Beneng, Biji Trembesi, Biji Alpukat, Biji Bunga Matahari)
+    for (const it of lvl.items) {
+        if (it.collected) continue;
+        const iy = it.y + Math.sin(it.bobOffset || 0) * 4;
+        drawCollectibleItem(it.x, iy, it.type);
+    }
+
+    // Draw Goal: CMBO (Candra Mini Baking Oven) + SMPN 1 Surakarta Flag
+    drawCMBOFinish(lvl.goalX, 460);
+
+    // Draw Enemies (Sugary Choco-Blob & Plastic Waste Monster)
+    for (const en of lvl.enemies) {
+        if (!en.alive && en.squashTimer <= 0) continue;
+        drawEnemy(en);
+    }
+
+    // Draw Projectiles (Biodegradable Paper Packaging)
+    for (const proj of projectiles) {
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(proj.x, proj.y, proj.w, proj.h);
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(proj.x, proj.y, proj.w, proj.h);
+        // Eco leaf symbol
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(proj.x + 6, proj.y + 4, 6, 6);
+    }
+
+    // Draw Player (Young Researcher of SMPN 1 Surakarta in White Lab Coat)
+    if (gameState !== 'MENU') {
+        drawPlayer();
+    }
+
+    // Draw Particles & Floating Texts
+    for (const pt of particles) {
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    }
+    for (const ft of floatingTexts) {
+        ctx.font = 'bold 12px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+    }
+
+    ctx.restore(); // End world camera transform
+    ctx.restore(); // End scaleY
+}
+
+function drawBackgroundScenery(lvl, cam) {
+    // Distant Mount Karang Silhouette
+    ctx.fillStyle = lvl.bgAccent;
+    ctx.globalAlpha = 0.35;
+    for (let i = -1; i < 6; i++) {
+        const mx = i * 480 - (cam * 0.2) % 480;
+        ctx.beginPath();
+        ctx.moveTo(mx, 460);
+        ctx.lineTo(mx + 220, 170);
+        ctx.lineTo(mx + 460, 460);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+
+    // Clouds / Lab Ventilation
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    for (let i = 0; i < 8; i++) {
+        const cx = (i * 340 - cam * 0.35) % 2400;
+        const drawX = cx < -120 ? cx + 2400 : cx;
+        const cy = 75 + (i % 3) * 35;
+        ctx.beginPath();
+        ctx.arc(drawX, cy, 22, 0, Math.PI * 2);
+        ctx.arc(drawX + 20, cy - 8, 26, 0, Math.PI * 2);
+        ctx.arc(drawX + 44, cy, 20, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Lush Trembesi Trees (Rain Trees) in Midground
+    for (let i = 0; i < 10; i++) {
+        const tx = (i * 420 - cam * 0.55) % 3600;
+        const drawX = tx < -150 ? tx + 3600 : tx;
+        // Trunk
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(drawX + 45, 340, 22, 120);
+        // Wide Umbrella Canopy characteristic of Samanea saman (Trembesi)
+        ctx.fillStyle = '#166534';
+        ctx.beginPath();
+        ctx.ellipse(drawX + 56, 330, 78, 32, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.ellipse(drawX + 56, 322, 62, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function drawCollectibleItem(x, y, type) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (type === 'taro') {
+        // Talas Beneng (Golden-brown tuber with green leaf)
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 11, 14, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.ellipse(-2, 0, 7, 10, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Taro Leaf
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.ellipse(2, -13, 9, 5, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (type === 'trembesi') {
+        // Biji Trembesi (Dark brown shiny seed with yellowish U-pleurogram)
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 10, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+    } else if (type === 'avocado') {
+        // Biji Alpukat (Round seed with green halo)
+        ctx.fillStyle = '#65a30d';
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.arc(0, 1, 9, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (type === 'sunflower') {
+        // Biji Bunga Matahari (Bright golden petals + striped seed center)
+        ctx.fillStyle = '#facc15';
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * 9, Math.sin(a) * 9, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+function drawEnemy(en) {
+    ctx.save();
+    ctx.translate(en.x, en.y);
+    if (!en.alive) {
+        // Squashed state
+        ctx.translate(0, 22);
+        ctx.scale(1.2, 0.35);
+    }
+
+    if (en.type === 'choco') {
+        // Sugary Choco-Blob Monster (Excessive Sugar & Chocolate)
+        ctx.fillStyle = '#5c2d16';
+        ctx.beginPath();
+        ctx.arc(18, 20, 17, Math.PI, 0);
+        ctx.lineTo(35, 34);
+        ctx.lineTo(1, 34);
+        ctx.closePath();
+        ctx.fill();
+
+        // Pink sugary frosting drip
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(6, 12, 24, 6);
+        ctx.fillRect(10, 18, 5, 6);
+        ctx.fillRect(21, 18, 5, 8);
+
+        // Angry Eyes
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(9, 20, 6, 6);
+        ctx.fillRect(21, 20, 6, 6);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(11, 22, 3, 3);
+        ctx.fillRect(22, 22, 3, 3);
+    } else {
+        // Plastic Waste / Microplastic Monster
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(4, 6, 28, 28);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(4, 6, 28, 28);
+        // Plastic bottle cap head
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(11, 0, 14, 6);
+        // Toxic glowing eyes
+        ctx.fillStyle = '#a3e635';
+        ctx.fillRect(9, 14, 6, 5);
+        ctx.fillRect(21, 14, 6, 5);
+        // Hazard symbol
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.fillText('PET', 10, 29);
+    }
+    ctx.restore();
+}
+
+function drawPlayer() {
+    if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0) return;
+
+    ctx.save();
+    ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
+
+    // Super CANDRA Glycemic Shield Aura
+    if (player.superTimer > 0) {
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 28 + Math.sin(Date.now() * 0.02) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    ctx.scale(player.facing, 1);
+
+    const walkOffset = player.grounded && Math.abs(player.vx) > 0.3 ? Math.sin(player.animFrame) * 4 : 0;
+
+    // Legs (SMP Navy/Dark Trousers)
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(-9 + walkOffset, 8, 7, 13);
+    ctx.fillRect(2 - walkOffset, 8, 7, 13);
+
+    // White Lab Coat (Jas Lab Peneliti SMPN 1 Surakarta)
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-11, -6, 22, 18);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-11, -6, 22, 18);
+
+    // School Tie / Researcher Badge
+    ctx.fillStyle = selectedResearcher.ribbon;
+    ctx.fillRect(-2, -5, 4, 10);
+
+    // Head
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(-9, -20, 18, 14);
+
+    // Hair & Researcher Headband
+    ctx.fillStyle = selectedResearcher.hair;
+    ctx.fillRect(-10, -23, 20, 6);
+    ctx.fillRect(-10, -19, 4, 9);
+    ctx.fillStyle = selectedResearcher.ribbon;
+    ctx.fillRect(-10, -19, 20, 3);
+
+    // Eye
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(3, -15, 3, 4);
+
+    ctx.restore();
+}
+
+function drawCMBOFinish(x, groundY) {
+    // Flagpole SMPN 1 Surakarta
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(x + 48, groundY - 150, 6, 150);
+
+    // Flag Banner
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(x + 54, groundY - 148, 68, 36);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillText('SMPN 1 SKA', x + 59, groundY - 133);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText('CANDRA BAR', x + 59, groundY - 120);
+
+    // CMBO (Candra Mini Baking Oven) Machine
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x - 10, groundY - 64, 56, 64);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 10, groundY - 64, 56, 64);
+
+    // Oven Glowing Window (150-180°C)
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(x - 2, groundY - 46, 40, 26);
+    // Baking CANDRA Bars inside oven
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(x + 4, groundY - 30, 12, 6);
+    ctx.fillRect(x + 20, groundY - 30, 12, 6);
+
+    // Label
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 10px "Press Start 2P", monospace';
+    ctx.fillText('CMBO', x - 3, groundY - 70);
+}
+
+// --- 9. MAIN ANIMATION LOOP ---
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// --- 10. AI MODAL & INTERACTIVE QUIZ LOGIC ---
+function openAIModal(tab = 'chat') {
+    if (gameState === 'PLAYING') gameState = 'PAUSED';
+    document.getElementById('ai-modal').classList.remove('hidden');
+    switchAITab(tab);
+}
+
+function closeAIModal() {
+    document.getElementById('ai-modal').classList.add('hidden');
+    if (gameState === 'PAUSED') gameState = 'PLAYING';
+}
+
+function switchAITab(tab) {
+    const chatSec = document.getElementById('ai-chat-section');
+    const quizSec = document.getElementById('ai-quiz-section');
+    const tabChat = document.getElementById('tab-chat');
+    const tabQuiz = document.getElementById('tab-quiz');
+
+    if (tab === 'chat') {
+        chatSec.classList.remove('hidden');
+        quizSec.classList.add('hidden');
+        tabChat.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white';
+        tabQuiz.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+    } else {
+        chatSec.classList.add('hidden');
+        quizSec.classList.remove('hidden');
+        tabQuiz.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white';
+        tabChat.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+        renderQuizQuestion();
+    }
+}
+
+function appendChatMessage(sender, htmlText, isUser = false) {
+    const box = document.getElementById('ai-chat-history');
+    const div = document.createElement('div');
+    div.className = isUser
+        ? 'bg-emerald-900/50 border border-emerald-500/40 rounded-xl p-3 text-slate-100 ml-8'
+        : 'bg-indigo-950/70 border border-indigo-500/40 rounded-xl p-3 text-slate-200 mr-4';
+    div.innerHTML = `<b class="${isUser ? 'text-emerald-300' : 'text-indigo-300'}">${sender}:</b> ${htmlText}`;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+}
+
+function askAIPreset(key) {
+    const labels = {
+        talas: "Kenapa Talas Beneng dipilih sebagai bahan utama?",
+        trembesi: "Apa manfaat Biji Trembesi & Biji Alpukat?",
+        cmbo: "Bagaimana cara kerja oven CMBO (P1-P4)?",
+        ekonomi: "Bagaimana dampak kemasan biodegradable & biayanya?"
+    };
+    appendChatMessage("Kamu", labels[key], true);
+    setTimeout(() => {
+        appendChatMessage("AI CANDRA", AI_KNOWLEDGE_BASE[key], false);
+        AudioEngine.collect();
+    }, 250);
+}
+
+function handleCustomAIQuestion(e) {
+    e.preventDefault();
+    const input = document.getElementById('ai-user-input');
+    const q = input.value.trim();
+    if (!q) return;
+    appendChatMessage("Kamu", q, true);
+    input.value = '';
+
+    const lower = q.toLowerCase();
+    let reply = "";
+    if (lower.includes('talas') || lower.includes('glikemik') || lower.includes('gi')) {
+        reply = AI_KNOWLEDGE_BASE.talas;
+    } else if (lower.includes('trembesi') || lower.includes('alpukat') || lower.includes('flavonoid') || lower.includes('diabetes')) {
+        reply = AI_KNOWLEDGE_BASE.trembesi;
+    } else if (lower.includes('oven') || lower.includes('cmbo') || lower.includes('panggang') || lower.includes('suhu')) {
+        reply = AI_KNOWLEDGE_BASE.cmbo;
+    } else if (lower.includes('plastik') || lower.includes('kertas') || lower.includes('biodegradable') || lower.includes('harga') || lower.includes('biaya')) {
+        reply = AI_KNOWLEDGE_BASE.ekonomi;
+    } else {
+        reply = "Berdasarkan penelitian siswa SMPN 1 Surakarta, setiap 100g <b>CANDRA Bar</b> mengandung energi ±412 kkal, serat pangan 6,5%, protein 4,8%, serta antioksidan alami dari Biji Trembesi, Biji Alpukat, dan Biji Bunga Matahari untuk membantu kontrol glikemik penyandang Diabetes Tipe 2!";
+    }
+
+    setTimeout(() => {
+        appendChatMessage("AI CANDRA", reply, false);
+        AudioEngine.collect();
+    }, 300);
+}
+
+function renderQuizQuestion() {
+    const item = QUIZ_DATA[currentQuizIdx];
+    document.getElementById('quiz-number').textContent = `Pertanyaan ${currentQuizIdx + 1}/${QUIZ_DATA.length}`;
+    document.getElementById('quiz-question').textContent = item.q;
+    const optsEl = document.getElementById('quiz-options');
+    const fbEl = document.getElementById('quiz-feedback');
+    const nextBtn = document.getElementById('quiz-next-btn');
+
+    fbEl.classList.add('hidden');
+    nextBtn.classList.add('hidden');
+    optsEl.innerHTML = '';
+
+    item.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left p-3 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm text-slate-200 transition-colors cursor-pointer';
+        btn.textContent = opt;
+        btn.onclick = () => checkQuizAnswer(idx, btn);
+        optsEl.appendChild(btn);
+    });
+}
+
+function checkQuizAnswer(selectedIdx, btnEl) {
+    const item = QUIZ_DATA[currentQuizIdx];
+    const fbEl = document.getElementById('quiz-feedback');
+    const nextBtn = document.getElementById('quiz-next-btn');
+    const allBtns = document.getElementById('quiz-options').querySelectorAll('button');
+    allBtns.forEach(b => b.disabled = true);
+
+    fbEl.classList.remove('hidden');
+    nextBtn.classList.remove('hidden');
+
+    if (selectedIdx === item.correct) {
+        btnEl.className = 'w-full text-left p-3 rounded-xl bg-emerald-800/80 border-2 border-emerald-400 text-xs sm:text-sm text-white font-bold';
+        fbEl.className = 'mt-4 p-3 rounded-xl bg-emerald-950/90 border border-emerald-500 text-emerald-200 text-xs sm:text-sm';
+        fbEl.innerHTML = `✅ <b>Benar! (+250 Skor & -15 mg/dL Gula Darah)</b><br>${item.explanation}`;
+        AudioEngine.powerup();
+        score += 250;
+        bloodGlucose = Math.max(85, bloodGlucose - 15);
+        updateHUD();
+    } else {
+        btnEl.className = 'w-full text-left p-3 rounded-xl bg-rose-900/80 border-2 border-rose-400 text-xs sm:text-sm text-white';
+        allBtns[item.correct].className = 'w-full text-left p-3 rounded-xl bg-emerald-800/60 border border-emerald-400 text-xs sm:text-sm text-emerald-200';
+        fbEl.className = 'mt-4 p-3 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs sm:text-sm';
+        fbEl.innerHTML = `❌ <b>Kurang Tepat.</b><br>${item.explanation}`;
+        AudioEngine.hurt();
+    }
+}
+
+function nextQuizQuestion() {
+    currentQuizIdx = (currentQuizIdx + 1) % QUIZ_DATA.length;
+    renderQuizQuestion();
+}
+
+// Start render loop on window load
+window.onload = function () {
+    gameLoop();
+};
+</script>
+</body>
+</html>
